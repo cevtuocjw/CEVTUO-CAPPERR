@@ -16,7 +16,7 @@
   --mono:"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
 }
 *{box-sizing:border-box}
-html,body{margin:0;padding:0;background:var(--white);color:var(--black);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+html,body{overflow-x:hidden;margin:0;padding:0;background:var(--white);color:var(--black);font-family:var(--sans);-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 ::selection{background:var(--black);color:var(--white)}
 .wrap{max-width:1360px;margin:0 auto;padding:0 32px}
@@ -67,7 +67,9 @@ section{border-bottom:1px solid var(--black);padding:74px 0}
 .mod p{margin:0;color:var(--g3);font-size:14.5px;line-height:1.65}
 .mod code{font-family:var(--mono);font-size:12px;background:var(--g7);padding:1px 5px}
 /* code */
-.two>*{min-width:0}
+.two>*,.split>*,.modules>*,.steps>*,.grid>*{min-width:0}
+.mod p,.mod h3,.step p{overflow-wrap:anywhere}
+.mod code,.step code{word-break:break-all}
 .tablewrap{max-width:100%;overflow-x:auto}
 .code{max-width:100%;border:1px solid var(--black);background:var(--black);color:var(--white);padding:26px 28px;font-family:var(--mono);font-size:12.5px;line-height:1.7;overflow:auto;white-space:pre}
 .code .c{color:var(--g5)}
