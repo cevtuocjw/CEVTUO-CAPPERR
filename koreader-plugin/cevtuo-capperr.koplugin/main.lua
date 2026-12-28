@@ -88,7 +88,10 @@ local EXPORT_NAME = "cevtuo-capperr.json"
 -- 1.1.0 — + hourly and monthly aggregation
 -- 1.2.0 — + per-book `folder` (news1 / magzine1 / oribooks1) so the dashboard
 --         can separate magazines and RWP news from other books.
-local PLUGIN_VERSION = "1.2.0"
+-- 1.3.0 — + daily KOReader annotations/highlights push to Notion (Learn page,
+--         one batch per calendar day, range since last notes sync);
+--         + NetworkDisconnecting trigger.
+local PLUGIN_VERSION = "1.3.0"
 
 local AUTO_SYNC_DELAY = 3            -- seconds after NetworkConnected
 local CLOSE_PUSH_DELAY = 1           -- seconds after a document closes
@@ -280,6 +283,86 @@ local function folderMd5Map()
         end
     end
     return map
+end
+
+--- Parse KOReader annotation timestamps ("YYYY-MM-DD HH:MM:SS") as local epoch.
+local function parseDateTime(s)
+    if type(s) ~= "string" then return nil end
+    local y, mo, d, h, mi, se = s:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)[ T]+(%d%d):(%d%d):?(%d*)")
+    if not y then return nil end
+    return os.time({
+        year = tonumber(y), month = tonumber(mo), day = tonumber(d),
+        hour = tonumber(h), min = tonumber(mi), sec = tonumber(se) or 0,
+    })
+end
+
+local MAX_NOTES = 200
+local MAX_NOTE_TEXT = 2000
+
+--- Collect highlights/notes saved by KOReader (sidecar metadata.epub.lua etc.)
+--- from the three library folders, newer than `since` (epoch; 0 = all).
+--- The annotations live in `<book>.sdr/metadata.<ext>.lua` → meta.annotations:
+--- { datetime, chapter, pageno, text, note, ... }. Missing/unreadable sidecars
+--- are skipped; this must never break the statistics export.
+local function collectNotes(since)
+    local notes = {}
+    local home = Device.home_dir
+    if type(home) ~= "string" or home == "" then home = "/mnt/us" end
+    home = home:gsub("/+$", "")
+    for _, folder in ipairs(LIBRARY_FOLDERS) do
+        local dir = home .. "/" .. folder
+        local ok_open, iter = pcall(lfs.dir, dir)
+        if ok_open and iter then
+            for name in iter do
+                local ext = name:lower():match("%.([^./]+)$")
+                if ext and BOOK_EXTS[ext] then
+                    local stem = name:sub(1, #name - #ext - 1)
+                    local meta_path = dir .. "/" .. stem .. ".sdr/metadata." .. ext .. ".lua"
+                    if lfs.attributes(meta_path, "mode") == "file" then
+                        local ok_load, meta = pcall(dofile, meta_path)
+                        if ok_load and type(meta) == "table" and type(meta.annotations) == "table" then
+                            local props = type(meta.doc_props) == "table" and meta.doc_props or {}
+                            local book_title = tostring(props.title or stem)
+                            local authors = type(props.authors) == "string" and props.authors or ""
+                            local mtime = lfs.attributes(meta_path, "modification") or 0
+                            for _, ann in pairs(meta.annotations) do
+                                if type(ann) == "table" then
+                                    local at = parseDateTime(ann.datetime) or mtime
+                                    if since <= 0 or at > since then
+                                        local text = type(ann.text) == "string" and ann.text or ""
+                                        local note = type(ann.note) == "string" and ann.note or ""
+                                        if text ~= "" or note ~= "" then
+                                            if #text > MAX_NOTE_TEXT then text = text:sub(1, MAX_NOTE_TEXT) .. "…" end
+                                            if #note > MAX_NOTE_TEXT then note = note:sub(1, MAX_NOTE_TEXT) .. "…" end
+                                            notes[#notes + 1] = {
+                                                at = at,
+                                                datetime = type(ann.datetime) == "string"
+                                                    and ann.datetime or os.date("%Y-%m-%d %H:%M:%S", at),
+                                                book = book_title,
+                                                authors = authors,
+                                                folder = folder,
+                                                chapter = type(ann.chapter) == "string" and ann.chapter or "",
+                                                pageno = num(ann.pageno) or 0,
+                                                text = text,
+                                                note = note,
+                                            }
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    table.sort(notes, function(a, b) return (a.at or 0) < (b.at or 0) end)
+    if #notes > MAX_NOTES then
+        local trimmed = {}
+        for i = #notes - MAX_NOTES + 1, #notes do trimmed[#trimmed + 1] = notes[i] end
+        notes = trimmed
+    end
+    return notes
 end
 
 --- Build the payload. Returns `payload, nil` or `nil, err`.
@@ -660,8 +743,12 @@ function CevtuoCapperr:run(interactive)
     -- from a menu action would drain the battery on a device whose whole job is
     -- lasting weeks, and the file has already been written either way.
     local pushed, perr, srv = false, nil, nil
+    local notesMeta = nil
     if NetworkMgr:isConnected() then
+        local okn, nm = pcall(function() return self:attachDailyNotes(payload) end)
+        if okn then notesMeta = nm end
         pushed, perr, srv = self:pushPayload(payload)
+        if pushed and notesMeta then self:rememberNotesSync(notesMeta) end
     end
 
     if interactive then
@@ -677,6 +764,9 @@ function CevtuoCapperr:run(interactive)
                 msg = msg .. "\n" .. _("阅读数据没有变化，网站不会更新（这是正常的）")
             elseif st == "committed" then
                 msg = msg .. "\n" .. _("阅读数据有变化，网站已更新")
+                if srv and srv.message and srv.message ~= "已保存并重新生成" then
+                    msg = msg .. "\n" .. tostring(srv.message)
+                end
             elseif srv and srv.message then
                 msg = msg .. "\n" .. tostring(srv.message)
             end
@@ -704,25 +794,63 @@ end
 -- document can be a fresh KOReader process, so an in-memory debounce resets
 -- constantly — and then "push when WiFi connects" quietly becomes "push on
 -- every single WiFi connect", which is the thing the debounce exists to stop.
-local function lastPushAt()
+local function readState()
     local rapidjson_ok, rapidjson = pcall(require, "rapidjson")
-    if not rapidjson_ok then return nil end
+    if not rapidjson_ok then return {} end
     local f = io.open(statePath(), "r")
-    if not f then return nil end
+    if not f then return {} end
     local raw = f:read("*a")
     f:close()
     local ok, st = pcall(rapidjson.decode, raw)
-    if ok and type(st) == "table" then return num(st.lastPushAt) end
-    return nil
+    if ok and type(st) == "table" then return st end
+    return {}
 end
 
-local function rememberPush(at)
+local function writeState(st)
     local rapidjson_ok, rapidjson = pcall(require, "rapidjson")
     if not rapidjson_ok then return end
     local f = io.open(statePath(), "w")
     if not f then return end
-    f:write(rapidjson.encode({ lastPushAt = at, version = 1 }))
+    f:write(rapidjson.encode(st))
     f:close()
+end
+
+local function lastPushAt()
+    return num(readState().lastPushAt)
+end
+
+local function rememberPush(at)
+    local st = readState()
+    st.lastPushAt = at
+    st.version = st.version or 1
+    writeState(st)
+end
+
+--- Attach today's notes batch to a payload (at most once per calendar day).
+--- Returns { date, until_ } when notes were attached, otherwise nil. The caller
+--- persists lastNotesPushDate / lastNotesSyncAt only after the POST succeeds,
+--- so a failed push is retried and the range stays continuous.
+function CevtuoCapperr:attachDailyNotes(payload)
+    local st = readState()
+    local today = os.date("%Y-%m-%d")
+    if st.lastNotesPushDate == today then return nil end
+    local since = num(st.lastNotesSyncAt) or 0
+    local ok, notes = pcall(collectNotes, since)
+    if not ok or type(notes) ~= "table" or #notes == 0 then return nil end
+    local until_ = os.time()
+    payload.notes = notes
+    payload.notesSince = since
+    payload.notesUntil = until_
+    payload.notesBatch = tostring(until_) .. "-" .. tostring(#notes)
+    return { date = today, until_ = until_ }
+end
+
+function CevtuoCapperr:rememberNotesSync(meta)
+    if not meta then return end
+    local st = readState()
+    st.lastNotesPushDate = meta.date
+    st.lastNotesSyncAt = meta.until_
+    writeState(st)
 end
 
 --- Export and push, silently. Used by the WiFi hook.
@@ -752,11 +880,14 @@ function CevtuoCapperr:autoSync(timeout)
         return
     end
 
+    local okn, notesMeta = pcall(function() return self:attachDailyNotes(payload) end)
+    if not okn then notesMeta = nil end
     local pushed, err = self:pushPayload(payload, cfg, timeout)
     if pushed then
         -- Only a success moves the clock. A failure must not start a 30-minute
         -- silence when the server was merely down for a moment.
         rememberPush(now)
+        if notesMeta then self:rememberNotesSync(notesMeta) end
         logger.info("cevtuo-capperr: auto-synced", payload.totals.booksStarted, "books")
     else
         logger.warn("cevtuo-capperr: auto-sync push failed:", err)
@@ -767,6 +898,17 @@ end
 -- This is exactly how KOReader's own KOSync plugin does it, and it is the
 -- pattern that is known to receive the broadcast. A class-level method would
 -- look identical and is not what anything on the device has been proven with.
+--- WiFi is about to go down: push now while the socket still works.
+--- Same gate + debounce as every other trigger; 8 s timeout keeps the teardown
+--- from hanging on a dead server.
+function CevtuoCapperr:_onNetworkDisconnecting()
+    local cfg = self:readConfig()
+    if not cfg then return end
+    if cfg.autoOnWifi == false then return end
+    if not NetworkMgr:isConnected() then return end
+    self:autoSync(SUSPEND_TIMEOUT)
+end
+
 function CevtuoCapperr:_onNetworkConnected()
     local cfg = self:readConfig()
     if not cfg then return end              -- unconfigured: nothing to do
@@ -838,6 +980,7 @@ end
 -- more often than a reconnect does, and the debounce is what keeps them cheap.
 function CevtuoCapperr:registerEvents()
     self.onNetworkConnected = self._onNetworkConnected
+    self.onNetworkDisconnecting = self._onNetworkDisconnecting
     self.onCloseDocument = self._onCloseDocument
     self.onSuspend = self._onSuspend
 end

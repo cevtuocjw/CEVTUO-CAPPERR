@@ -131,7 +131,7 @@ footer .fl a:hover{color:var(--white)}
   <div class="wrap hero-grid">
     <div class="hero-copy">
       <div>
-        <div class="eyebrow"><span>KOReader Plugin</span><span>Kindle 5.x</span><span>v1.2.0</span><span>LuaJIT</span></div>
+        <div class="eyebrow"><span>KOReader Plugin</span><span>Kindle 5.x</span><span>v1.3.0</span><span>LuaJIT</span></div>
         <h1>CAPPERR</h1>
         <div class="sub">Reading telemetry, exported.<span>statistics.sqlite3 → JSON → HTTPS POST → merged index</span></div>
       </div>
@@ -147,7 +147,7 @@ footer .fl a:hover{color:var(--white)}
   </div>
 </div>
 
-<div class="strip"><div class="in">READ-ONLY SQLITE · WAL-SAFE · ZERO WRITES · 4 TRIGGERS · 20S TIMEOUT · PARTIAL-MD5 FOLDER ROUTING · PER-DEVICE MERGE · 112 ASSERTIONS · READ-ONLY SQLITE · WAL-SAFE · ZERO WRITES · 4 TRIGGERS · 20S TIMEOUT · PARTIAL-MD5 FOLDER ROUTING · PER-DEVICE MERGE · 112 ASSERTIONS · </div></div>
+<div class="strip"><div class="in">READ-ONLY SQLITE · WAL-SAFE · ZERO WRITES · 6 TRIGGERS · DAILY NOTES → NOTION · 20S TIMEOUT · PARTIAL-MD5 FOLDER ROUTING · PER-DEVICE MERGE · 112 ASSERTIONS · READ-ONLY SQLITE · WAL-SAFE · ZERO WRITES · 6 TRIGGERS · DAILY NOTES → NOTION · 20S TIMEOUT · PARTIAL-MD5 FOLDER ROUTING · PER-DEVICE MERGE · 112 ASSERTIONS · </div></div>
 
 <section id="spec">
   <div class="wrap">
@@ -163,7 +163,8 @@ footer .fl a:hover{color:var(--white)}
       <div class="row"><div class="k">Config path</div><div class="v">/mnt/us/koreader/settings/cevtuo-capperr.conf.json</div></div>
       <div class="row"><div class="k">Plugin path</div><div class="v">/mnt/us/koreader/plugins/cevtuo-capperr.koplugin/</div></div>
       <div class="row"><div class="k">Library folders</div><div class="v">/mnt/us/news1 · /mnt/us/magzine1 · /mnt/us/oribooks1 — partial MD5 → book.md5 → folder</div></div>
-      <div class="row"><div class="k">Triggers</div><div class="v">NetworkConnected +3s · KOReader start +12s · document close +1s · suspend +8s</div></div>
+      <div class="row"><div class="k">Triggers</div><div class="v">NetworkConnected +3s · NetworkDisconnecting 0s · KOReader start +12s · document close +1s · suspend 0s · manual menu 0s</div></div>
+      <div class="row"><div class="k">Notes → Notion</div><div class="v">daily batch (first successful sync per calendar day) · KOReader sidecar annotations from the 3 library folders · Notion Learn → day toggle → nested toggle <code>from 到 to KOReader 笔记</code></div></div>
       <div class="row"><div class="k">Debounce</div><div class="v">900 s (15 min) · advances only on HTTP 2xx · per-device state persisted to cevtuo-capperr.state.json</div></div>
       <div class="row"><div class="k">Timeout</div><div class="v">20 s normal · 8 s on suspend path (synchronous, UI thread)</div></div>
       <div class="row"><div class="k">Payload</div><div class="v">PaperrRaw schemaVersion 1 — books[], daily[], hourly[], monthly[], totals{}, pluginVersion, deviceId, exportedAt</div></div>
@@ -189,7 +190,7 @@ footer .fl a:hover{color:var(--white)}
       <div class="mod">
         <div class="id">M02 / TRANSPORT</div>
         <h3>Silent push lifecycle</h3>
-        <p>四个钩子全部走同一个防抖闸门；<code>NetworkConnected</code> 后延迟 3 秒再发，避免阻塞连接收尾。<code>http.TIMEOUT</code> 强制 20 秒上传路径 / 8 秒休眠路径。网络未连时绝不调用 WiFi 唤醒接口。只有 2xx 才写入 <code>lastPushAt</code>，失败下次自动重试。HTTPS 走 LuaSec <code>ssl.https</code>。</p>
+        <p>六个触发时机（连接后 / 断网前 / 启动 / 关书 / 休眠 / 手动）共享同一防抖闸门；<code>NetworkConnected</code> 后延迟 3 秒再发，避免阻塞连接收尾。<code>http.TIMEOUT</code> 强制 20 秒上传路径 / 8 秒（断网前、休眠）路径。网络未连时绝不调用 WiFi 唤醒接口。只有 2xx 才写入 <code>lastPushAt</code>，失败下次自动重试。HTTPS 走 LuaSec <code>ssl.https</code>。</p>
       </div>
       <div class="mod">
         <div class="id">M03 / CLASSIFY</div>
@@ -215,10 +216,35 @@ footer .fl a:hover{color:var(--white)}
   </div>
 </section>
 
+<section id="triggers">
+  <div class="wrap">
+    <div class="shead">
+      <div class="num">03 / SYNC TRIGGERS</div>
+      <h2>When push<br/>happens</h2>
+      <p>所有自动同步走同一个防抖闸门（<code>minIntervalMinutes</code>，默认 15 分钟）并且只在网络已经连通时执行（<code>NetworkMgr:isConnected()</code>），从不主动拉起 WiFi。请求在主线程同步执行并带超时；只有 HTTP 2xx 才更新 <code>lastPushAt</code>，失败不推进时间、下一次触发自动重试。</p>
+    </div>
+    <table class="codes">
+      <tr><th>Trigger / event</th><th>Delay</th><th>Timeout</th><th>When it fires / why</th></tr>
+      <tr><td>NetworkConnected</td><td>+3 s</td><td>20 s</td><td>WiFi 连上后 3 秒触发；等连接收尾完成再发，避免界面卡在连接动画。最常见触发。</td></tr>
+      <tr><td>NetworkDisconnecting</td><td>0</td><td>8 s</td><td>WiFi 即将关闭前（v1.3.0 新增）；趁 socket 还没断同步推一次，8 秒超时防止拖住关 WiFi。断网后（NetworkDisconnected）不再尝试。</td></tr>
+      <tr><td>KOReader start</td><td>+12 s</td><td>20 s</td><td>启动补漏：启动时 WiFi 已经连着、其它事件都没触发的情况；12 秒后重新读配置并检查连接。</td></tr>
+      <tr><td>Document close</td><td>+1 s</td><td>20 s</td><td>合上文档 / 退出书籍后 1 秒；一直在网读完一本书也能及时上报。</td></tr>
+      <tr><td>Suspend</td><td>0（同步）</td><td>8 s</td><td>设备进入休眠前同步推送；不用 scheduleIn（休眠途中可能不执行），故用 8 秒超时。</td></tr>
+      <tr><td>Manual menu</td><td>0</td><td>20 s</td><td>KOReader 工具 → 导出阅读统计（CEVTUO）：立即导出并推送，<b>不受 15 分钟去抖限制</b>，弹窗显示服务器回执。</td></tr>
+    </table>
+    <ul class="note-list" style="margin-top:26px">
+      <li><b>去抖：</b>自动触发共享 900 秒（15 分钟）窗口；窗口内后续触发直接跳过（手动菜单不受限）。</li>
+      <li><b>不推进时钟：</b>推送失败/超时不会写 <code>lastPushAt</code>；下一次任一触发立即重试。</li>
+      <li><b>网络守卫：</b>未联网时不发请求、也不调用 <code>willRerunWhenOnline</code>；本地 <code>cevtuo-capperr.json</code> 每次仍然写出。</li>
+      <li><b>每天一次的笔记推送：</b>与统计去抖独立——当天第一次成功同步时附带 KOReader 笔记，之后再同步只推统计（见下一节）。</li>
+    </ul>
+  </div>
+</section>
+
 <section>
   <div class="wrap">
     <div class="shead">
-      <div class="num">03 / PAYLOAD</div>
+      <div class="num">04 / PAYLOAD</div>
       <h2>Wire format</h2>
       <p>设备端导出的 JSON 结构与服务端响应语义。所有字段皆由真实设备导出与离线测试覆盖。</p>
     </div>
@@ -264,10 +290,43 @@ footer .fl a:hover{color:var(--white)}
   </div>
 </section>
 
+<section id="notes">
+  <div class="wrap">
+    <div class="shead">
+      <div class="num">05 / NOTES → NOTION</div>
+      <h2>Highlights<br/>to Notion</h2>
+      <p>你的操作只有一步：在 KOReader 里选中文字 → 添加笔记（或仅划线）就结束了。插件每天第一次成功同步时，会扫描三个书库的 sidecar（<code>&lt;书名&gt;.sdr/metadata.&lt;ext&gt;.lua</code> 里的 <code>annotations</code>），把自上次笔记同步以来的批注随统计一起 POST；服务端写入你的 Notion <b>Learn</b> 页面当天折叠块里。</p>
+    </div>
+    <div class="split">
+      <div>
+        <h3>Notion structure / rules</h3>
+        <ul class="checks">
+          <li><b>页面：</b>Learn（page id 固定在服务端环境变量 <code>NOTION_LEARN_PAGE_ID</code>）。</li>
+          <li><b>当天：</b>页面顶层 <code>YYYY-MM-DD</code> toggle（没有则自动新建），笔记写进当天 toggle 内部。</li>
+          <li><b>每次同步一个折叠：</b>嵌套 toggle 标题 <code>YYYY-MM-DD HH:mm 到 YYYY-MM-DD HH:mm KOReader 笔记</code>，区间 = 上次笔记同步时间 → 本次同步时间（首次为最早批注 → 本次）。</li>
+          <li><b>每条笔记：</b>加粗划线原文 + <code>笔记：…</code>（有笔记时）+ 灰色斜体出处 <code>《书名》 · 章节 · 第 N 页 · 时间</code>。</li>
+          <li><b>每天最多一次：</b>当天第一次成功同步后写 <code>lastNotesPushDate</code>，当天后续推送不再带笔记；第二天第一次同步把昨天之后的新批注一起送出。</li>
+          <li><b>失败重试：</b>只有服务端 2xx 才推进笔记同步时间；失败下次补齐同一区间；服务端按 <code>notesBatch</code> 去重。</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Notion toggle example</h3>
+        <div class="code">Learn
+└─ toggle  2026-12-28
+   └─ toggle  2026-12-27 22:10 到 2026-12-28 09:40 KOReader 笔记
+      • 划线原文…            <span class="c">(bold)</span>
+        笔记：我自己的想法…
+        《书名》 · 章节 · 第 42 页 · 2026-12-28 08:15:03
+      • 另一条划线…</div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section id="install">
   <div class="wrap">
     <div class="shead">
-      <div class="num">04 / INSTALL</div>
+      <div class="num">06 / INSTALL</div>
       <h2>Deployment</h2>
       <p>Kindle 以 USB 连接电脑后，可见分区根目录为 <code style="font-family:var(--mono);font-size:12px">/mnt/us</code>。</p>
     </div>
@@ -310,7 +369,7 @@ auto        PASS 46  FAIL 0</div>
 <section id="companion">
   <div class="wrap">
     <div class="shead">
-      <div class="num">05 / COMPANION — LOCALSEND CEVTUO BUILD</div>
+      <div class="num">07 / COMPANION — CEVLOCALSEND (CEVTUO BUILD, v1.4.8)</div>
       <h2>cevlocalsend<br/>receive routing</h2>
       <p>配套的 cevlocalsend 接收端插件（基于 kaikozlov/localsend.koplugin v1.4.8，armv7，CEVTUO 定制版）。每次点 <b>Start server</b> 先弹出目录选择对话框：<code>news1</code> / <code>magzine1</code> / <code>oribooks1</code>，选定后才启动接收服务，收到的文件落到 <code>/mnt/us/&lt;所选文件夹&gt;</code>。也可以在 cevlocalsend 菜单的 <b>Receive folder</b> 里预先设定默认值（默认 <code>news1</code>）。</p>
     </div>
@@ -329,7 +388,7 @@ auto        PASS 46  FAIL 0</div>
   <div class="wrap">
     <div class="big">CAPPERR</div>
     <div class="fl">
-      <span>© 2026 CEVTUO · MIT · v1.2.0</span>
+      <span>© 2026 CEVTUO · MIT · v1.3.0</span>
       <span>
         <a href="https://github.com/cevtuocjw/CEVTUO-CAPPERR" target="_blank" rel="noopener">GITHUB ↗</a> &nbsp;/&nbsp;
         <a href="https://apps.cevtuogrnd.com/p/capperr.html" target="_blank" rel="noopener">APPS.CEVTUOGRND.COM ↗</a> &nbsp;/&nbsp;
