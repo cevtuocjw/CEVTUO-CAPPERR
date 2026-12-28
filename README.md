@@ -2,7 +2,7 @@
 
 **Kindle KOReader 阅读统计插件** — 把 KOReader 自己的 `statistics.sqlite3` 导出成 JSON，并自动推送到 [z.cevtuo.com](https://z.cevtuo.com/paperr) 的阅读仪表盘。
 
-官网 / 下载：<https://capperr.cevtuo.com> · 应用页：<https://apps.cevtuogrnd.com/p/capperr.html> · 仪表盘：<https://z.cevtuo.com/paperr>
+技术说明 / 下载：<https://capperr.cevtuo.com> · 分发页：<https://apps.cevtuogrnd.com/p/capperr.html> · 仪表盘：<https://z.cevtuo.com/paperr>
 
 ![CEVTUO CAPPERR](site/assets/logo.png)
 
