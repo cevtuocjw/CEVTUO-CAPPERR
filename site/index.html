@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>CEVTUO CAPPERR — Kindle KOReader 阅读统计插件</title>
+<meta name="description" content="CEVTUO CAPPERR — 把 KOReader 的阅读统计从 Kindle 自动推送到 z.cevtuo.com 的 KOReader 插件。"/>
+<meta property="og:title" content="CEVTUO CAPPERR — Kindle KOReader 阅读统计插件"/>
+<meta property="og:description" content="一次安装，连上 WiFi 自动同步阅读统计；支持 news1 / magzine1 / oribooks1 三个书库文件夹与多设备合并。"/>
+<meta property="og:image" content="https://capperr.cevtuo.com/assets/logo.png"/>
+<link rel="icon" href="assets/favicon.png"/>
+<style>
+:root{
+  --paper:#f1ebdd; --paper-2:#e8dfcb; --card:#faf7ef; --ink:#14161b; --ink-2:#40454f;
+  --line:rgba(20,22,27,.16); --amber:#c27a2e; --amber-2:#9c5c18; --shadow:0 24px 60px -30px rgba(20,22,27,.45);
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Songti SC","STSong",Georgia,serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC","Hiragino Sans GB",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:
+    radial-gradient(1200px 700px at 85% -10%, rgba(194,122,46,.12), transparent 60%),
+    radial-gradient(900px 500px at -10% 30%, rgba(20,22,27,.06), transparent 60%),
+    var(--paper);
+  color:var(--ink); font-family:var(--sans); line-height:1.65; -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; opacity:.35; mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.10'/%3E%3C/svg%3E");
+}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px;position:relative}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:22px 0;border-bottom:1px solid var(--line);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+header.top a{color:var(--ink-2);text-decoration:none}
+header.top nav{display:flex;gap:22px}
+header.top .brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--ink);letter-spacing:.14em}
+header.top .brand img{width:28px;height:28px;border-radius:50%}
+.hero{padding:64px 0 40px;display:grid;grid-template-columns:1.25fr .75fr;gap:48px;align-items:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;color:var(--amber-2);text-transform:uppercase;margin-bottom:16px}
+h1{font-family:var(--serif);font-weight:600;font-size:clamp(44px,7vw,84px);line-height:.98;letter-spacing:-.02em;margin:0 0 10px}
+h1 em{display:block;font-style:italic;font-weight:400;color:var(--ink-2);font-size:.42em;letter-spacing:.08em;text-transform:uppercase;margin-top:12px}
+.lede{font-size:18px;color:var(--ink-2);max-width:34em;margin:22px 0 28px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:10px;background:var(--ink);color:#f7f1e3;text-decoration:none;padding:14px 22px;border-radius:10px;font-weight:600;box-shadow:var(--shadow);transition:transform .15s ease,background .15s ease}
+.btn:hover{transform:translateY(-2px);background:#232730}
+.btn small{font-weight:400;opacity:.65;font-size:12px}
+.ghost{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);color:var(--ink);text-decoration:none;padding:13px 18px;border-radius:10px;font-weight:500;background:rgba(255,255,255,.35)}
+.ghost:hover{border-color:var(--ink)}
+.hero-art{display:flex;justify-content:center}
+.hero-art img{width:min(300px,70vw);height:auto;filter:drop-shadow(0 30px 50px rgba(20,22,27,.35));border-radius:50%}
+.rule{height:1px;background:linear-gradient(90deg,var(--ink),transparent);margin:8px 0 0;opacity:.35}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:20px 0 0}
+.stats div{padding:18px 8px 18px 0}
+.stats b{display:block;font-family:var(--serif);font-size:28px;font-weight:600;line-height:1}
+.stats span{font-size:12px;color:var(--ink-2);letter-spacing:.04em}
+section{padding:56px 0}
+h2{font-family:var(--serif);font-weight:600;font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 8px;letter-spacing:-.01em}
+.sub{color:var(--ink-2);max-width:46em;margin:0 0 28px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 10px 30px -24px rgba(20,22,27,.5)}
+.card .n{font-family:var(--mono);font-size:11px;color:var(--amber-2);letter-spacing:.14em;margin-bottom:26px}
+.card h3{margin:0 0 8px;font-size:17px}
+.card p{margin:0;color:var(--ink-2);font-size:14.5px}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;position:relative}
+.step::before{counter-increment:s;content:counter(s,decimal-leading-zero);position:absolute;top:14px;right:18px;font-family:var(--serif);font-size:30px;color:var(--amber);opacity:.45}
+.step h3{margin:0 0 6px;font-size:16px}
+.step p{margin:0;color:var(--ink-2);font-size:14px}
+code,pre{font-family:var(--mono);font-size:13px}
+code{background:rgba(20,22,27,.07);padding:2px 6px;border-radius:5px}
+pre{background:#14161b;color:#efe6d2;padding:18px 20px;border-radius:12px;overflow:auto;line-height:1.6;border:1px solid #2a2e37}
+pre .k{color:#f0b45c}.pre .s{color:#c8d59b}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+.checks{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.checks li{padding-left:28px;position:relative;color:var(--ink-2)}
+.checks li::before{content:"✓";position:absolute;left:0;top:0;color:var(--amber-2);font-weight:700}
+.checks b{color:var(--ink)}
+footer{border-top:1px solid var(--line);padding:28px 0 46px;color:var(--ink-2);font-size:13px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
+footer a{color:var(--ink-2)}
+@media(max-width:860px){.hero{grid-template-columns:1fr;padding-top:36px;gap:28px}.hero-art{order:-1;justify-content:flex-start}.hero-art img{width:140px}.grid{grid-template-columns:1fr}.steps,.split{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}header.top nav{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/"><img src="assets/logo.png" alt=""/>CEVTUO CAPPERR</a>
+    <nav>
+      <a href="#install">安装</a>
+      <a href="#features">功能</a>
+      <a href="https://z.cevtuo.com/paperr" target="_blank" rel="noopener">阅读仪表盘 ↗</a>
+      <a href="https://apps.cevtuogrnd.com/p/capperr.html" target="_blank" rel="noopener">APPS ↗</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <div class="kicker">KOReader Plugin · Kindle · v1.2.0</div>
+      <h1>CAPPERR<em>Reading, measured.</em></h1>
+      <p class="lede">把 Kindle 上 KOReader 的阅读统计——每本书、每一天、每个小时——自动推送到 z.cevtuo.com 的阅读仪表盘。一次安装，连上 WiFi 就不再需要你动手。</p>
+      <div class="cta">
+        <a class="btn" href="dist/cevtuo-capperr.koplugin.zip" download>下载插件 <small>.koplugin.zip</small></a>
+        <a class="ghost" href="https://github.com/cevtuocjw/CEVTUO-CAPPERR" target="_blank" rel="noopener">GitHub 源码 ↗</a>
+        <a class="ghost" href="https://z.cevtuo.com/paperr" target="_blank" rel="noopener">打开阅读仪表盘 ↗</a>
+      </div>
+      <div class="stats">
+        <div><b>1.2.0</b><span>当前版本</span></div>
+        <div><b>112</b><span>离线断言</span></div>
+        <div><b>3</b><span>书库文件夹</span></div>
+        <div><b>0</b><span>写库操作</span></div>
+      </div>
+    </div>
+    <div class="hero-art"><img src="assets/logo.png" alt="CEVTUO CAPPERR 图标：摊开的书与上升的阅读统计柱形"/></div>
+  </div>
+
+  <section id="features">
+    <h2>为长期阅读者做的统计管道</h2>
+    <p class="sub">数据只来自 KOReader 自己的 <code>statistics.sqlite3</code>。插件只在设备上读它，然后把一份 JSON 推到你的服务器——不改动任何阅读记录。</p>
+    <div class="grid">
+      <div class="card"><div class="n">01 / EXPORT</div><h3>一次导出，完整阅读史</h3><p>用 ljsqlite3 在 KOReader 进程内直接读取统计库，涵盖书籍、进度、每日 / 每小时 / 每月阅读时长——WAL 模式下也不会读到旧快照。</p></div>
+      <div class="card"><div class="n">02 / AUTO SYNC</div><h3>连上 WiFi 自动推送</h3><p>联网、启动、合书、休眠前四个钩子静默执行，15 分钟去抖；只有推送成功才推进时间戳。网络没连时绝不主动拉起 WiFi。</p></div>
+      <div class="card"><div class="n">03 / LIBRARY</div><h3>三个书库文件夹</h3><p>每次导出都会扫描 <code>news1</code>、<code>magzine1</code>、<code>oribooks1</code>，用 partial MD5 给每本书标上所在文件夹，杂志与新闻/其他书在仪表盘里自动分开。</p></div>
+      <div class="card"><div class="n">04 / MULTI-DEVICE</div><h3>多设备合并</h3><p>配置里写一个 <code>deviceId</code>（如 <code>kpw12</code> / <code>scribe3</code>），服务器按设备各存一份快照再合并：旧记录一直在，新设备读的也会并进来。</p></div>
+      <div class="card"><div class="n">05 / SAFE</div><h3>不阻塞，不偷电</h3><p>同步请求带 20 秒超时，只在 UI 之外安静进行；token 与 URL 放在设备上的 <code>settings/cevtuo-capperr.conf.json</code>，不写进插件源码。</p></div>
+      <div class="card"><div class="n">06 / HTTPS</div><h3>直连 z.cevtuo.com</h3><p>支持 <code>https://z.cevtuo.com/api/paperr</code>；服务端回执会明确告诉你这次是 committed、unchanged 还是 rejected。</p></div>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>安装</h2>
+    <p class="sub">Kindle 通过 USB 连上电脑后，<code>koreader</code> 目录在可见分区根目录（<code>/mnt/us</code>）。</p>
+    <div class="steps">
+      <div class="step"><h3>下载并解压插件</h3><p>把 <code>cevtuo-capperr.koplugin</code> 整个文件夹放到 <code>koreader/plugins/</code> 下（不要多套一层同名目录）。</p></div>
+      <div class="step"><h3>放入配置文件</h3><p>在 <code>koreader/settings/cevtuo-capperr.conf.json</code> 写入下方配置（在设备上，不进源码）。</p></div>
+      <div class="step"><h3>重启 KOReader</h3><p>插件只在启动时扫描。重启后工具菜单会出现「导出阅读统计（CEVTUO）」。</p></div>
+      <div class="step"><h3>连上 WiFi</h3><p>约 12 秒后自动补推一次；也可以手动点菜单项立刻导出并推送。</p></div>
+    </div>
+    <div class="split" style="margin-top:26px">
+      <div>
+        <h3 style="margin:0 0 8px">设备配置 <code>cevtuo-capperr.conf.json</code></h3>
+        <pre>{
+  <span class="k">"url"</span>: <span class="s">"https://z.cevtuo.com/api/paperr"</span>,
+  <span class="k">"token"</span>: <span class="s">"&lt;设备 token&gt;"</span>,
+  <span class="k">"deviceId"</span>: <span class="s">"scribe3"</span>,
+  <span class="k">"autoOnWifi"</span>: true,
+  <span class="k">"minIntervalMinutes"</span>: 15
+}</pre>
+      </div>
+      <div>
+        <h3 style="margin:0 0 8px">它做的事 / 不做的事</h3>
+        <ul class="checks">
+          <li><b>只读</b>统计库：只有 SELECT 和 PRAGMA，绝不改一条阅读记录。</li>
+          <li>输出一份 <code>cevtuo-capperr.json</code> 到设备根目录，USB 可直接取走。</li>
+          <li><b>不改</b> Reading Insight 或任何其他插件的数据。</li>
+          <li>自动推送静默进行；失败不推进时间戳，下次联网重试。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div>© 2026 CEVTUO · CAPPERR v1.2.0 · MIT</div>
+    <div>
+      <a href="https://github.com/cevtuocjw/CEVTUO-CAPPERR" target="_blank" rel="noopener">GitHub</a> ·
+      <a href="https://apps.cevtuogrnd.com/p/capperr.html" target="_blank" rel="noopener">apps.cevtuogrnd.com</a> ·
+      <a href="https://z.cevtuo.com/paperr" target="_blank" rel="noopener">z.cevtuo.com/paperr</a>
+    </div>
+  </footer>
+</div>
+</body>
+</html>

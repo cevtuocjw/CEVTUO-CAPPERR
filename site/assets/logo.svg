@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="CEVTUO CAPPERR">
+  <defs>
+    <radialGradient id="bg" cx="34%" cy="24%" r="92%">
+      <stop offset="0" stop-color="#303642"/>
+      <stop offset=".55" stop-color="#14171d"/>
+      <stop offset="1" stop-color="#06070a"/>
+    </radialGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fcf7ea"/>
+      <stop offset="1" stop-color="#e3d6bc"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#c9772f"/>
+      <stop offset=".55" stop-color="#eaa94f"/>
+      <stop offset="1" stop-color="#f7d28d"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0c0e12" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#0c0e12" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+  </defs>
+
+  <circle cx="256" cy="256" r="250" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="242" fill="none" stroke="#3c4352" stroke-width="3"/>
+  <circle cx="256" cy="256" r="228" fill="none" stroke="#b79a66" stroke-opacity=".34" stroke-width="1.4"/>
+
+  <!-- reading-stats bars rising from the book -->
+  <g>
+    <rect x="150" y="150" width="26" height="58" rx="7" fill="url(#amber)" opacity=".82"/>
+    <rect x="193" y="118" width="26" height="90" rx="7" fill="url(#amber)" opacity=".9"/>
+    <rect x="236" y="84" width="26" height="124" rx="7" fill="url(#amber)"/>
+    <rect x="279" y="48" width="26" height="160" rx="7" fill="url(#amber)"/>
+  </g>
+  <ellipse cx="256" cy="150" rx="112" ry="14" fill="#eaa94f" opacity=".16" filter="url(#glow)"/>
+
+  <!-- open book -->
+  <g>
+    <path d="M256 356 C212 334 168 326 112 336 L112 204 C168 194 212 200 256 220 Z" fill="url(#paper)"/>
+    <path d="M256 356 C300 334 344 326 400 336 L400 204 C344 194 300 200 256 220 Z" fill="url(#paper)"/>
+    <path d="M112 204 C168 194 212 200 256 220 L256 356 C212 334 168 326 112 336 Z" fill="url(#shade)" opacity=".5"/>
+    <path d="M256 220 L256 356" stroke="#b9a888" stroke-width="4" stroke-linecap="round"/>
+    <!-- text lines -->
+    <g stroke="#2a2e36" stroke-opacity=".34" stroke-width="7" stroke-linecap="round">
+      <path d="M142 232 C170 229 198 232 228 242"/>
+      <path d="M142 258 C170 255 198 258 228 268"/>
+      <path d="M142 284 C166 281 190 284 212 291"/>
+      <path d="M284 242 C314 232 342 229 370 232"/>
+      <path d="M284 268 C314 258 342 255 370 258"/>
+      <path d="M300 291 C322 284 346 281 370 284"/>
+    </g>
+    <!-- amber bookmark ribbon -->
+    <path d="M356 206 L380 210 L380 296 L368 282 L356 294 Z" fill="url(#amber)"/>
+    <circle cx="256" cy="356" r="7" fill="#eaa94f"/>
+  </g>
+</svg>
