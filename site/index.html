@@ -68,6 +68,7 @@ section{border-bottom:1px solid var(--black);padding:74px 0}
 .mod code{font-family:var(--mono);font-size:12px;background:var(--g7);padding:1px 5px}
 /* code */
 .two>*{min-width:0}
+.tablewrap{max-width:100%;overflow-x:auto}
 .code{max-width:100%;border:1px solid var(--black);background:var(--black);color:var(--white);padding:26px 28px;font-family:var(--mono);font-size:12.5px;line-height:1.7;overflow:auto;white-space:pre}
 .code .c{color:var(--g5)}
 .code .k{color:var(--white);font-weight:700}
@@ -223,7 +224,7 @@ footer .fl a:hover{color:var(--white)}
       <h2>When push<br/>happens</h2>
       <p>所有自动同步走同一个防抖闸门（<code>minIntervalMinutes</code>，默认 15 分钟）并且只在网络已经连通时执行（<code>NetworkMgr:isConnected()</code>），从不主动拉起 WiFi。请求在主线程同步执行并带超时；只有 HTTP 2xx 才更新 <code>lastPushAt</code>，失败不推进时间、下一次触发自动重试。</p>
     </div>
-    <table class="codes">
+    <div class="tablewrap"><table class="codes">
       <tr><th>Trigger / event</th><th>Delay</th><th>Timeout</th><th>When it fires / why</th></tr>
       <tr><td>NetworkConnected</td><td>+3 s</td><td>20 s</td><td>WiFi 连上后 3 秒触发；等连接收尾完成再发，避免界面卡在连接动画。最常见触发。</td></tr>
       <tr><td>NetworkDisconnecting</td><td>0</td><td>8 s</td><td>WiFi 即将关闭前（v1.3.0 新增）；趁 socket 还没断同步推一次，8 秒超时防止拖住关 WiFi。断网后（NetworkDisconnected）不再尝试。</td></tr>
@@ -231,7 +232,7 @@ footer .fl a:hover{color:var(--white)}
       <tr><td>Document close</td><td>+1 s</td><td>20 s</td><td>合上文档 / 退出书籍后 1 秒；一直在网读完一本书也能及时上报。</td></tr>
       <tr><td>Suspend</td><td>0（同步）</td><td>8 s</td><td>设备进入休眠前同步推送；不用 scheduleIn（休眠途中可能不执行），故用 8 秒超时。</td></tr>
       <tr><td>Manual menu</td><td>0</td><td>20 s</td><td>KOReader 工具 → 导出阅读统计（CEVTUO）：立即导出并推送，<b>不受 15 分钟去抖限制</b>，弹窗显示服务器回执。</td></tr>
-    </table>
+    </table></div>
     <ul class="note-list" style="margin-top:26px">
       <li><b>去抖：</b>自动触发共享 900 秒（15 分钟）窗口；窗口内后续触发直接跳过（手动菜单不受限）。</li>
       <li><b>不推进时钟：</b>推送失败/超时不会写 <code>lastPushAt</code>；下一次任一触发立即重试。</li>
@@ -272,14 +273,14 @@ footer .fl a:hover{color:var(--white)}
       </div>
       <div>
         <h3>Response semantics</h3>
-        <table class="codes">
+        <div class="tablewrap"><table class="codes">
           <tr><th>HTTP</th><th>Status</th><th>Meaning</th></tr>
           <tr><td>200</td><td>unchanged</td><td>内容哈希一致；不写盘、不转换、不发布</td></tr>
           <tr><td>202</td><td>committed</td><td>原始快照已保存，index 已重建并发布</td></tr>
           <tr><td>400</td><td>rejected</td><td>JSON / schema 校验失败，或空 books 拒绝覆盖</td></tr>
           <tr><td>401</td><td>rejected</td><td>Bearer token 不匹配</td></tr>
           <tr><td>413</td><td>rejected</td><td>请求体超过字节上限</td></tr>
-        </table>
+        </table></div>
         <ul class="note-list" style="margin-top:26px">
           <li><b>零写入：</b>统计库只执行 SELECT 与 PRAGMA；连接以读写模式打开仅为满足 WAL 模式创建 <code>-shm</code> 的要求。</li>
           <li><b>原始字节：</b>服务端保存设备上报的原始请求体，不经 zod 默认值重写。</li>
