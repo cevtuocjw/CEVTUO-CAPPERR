@@ -271,16 +271,18 @@ local function folderMd5Map()
     home = home:gsub("/+$", "")
     for _, folder in ipairs(LIBRARY_FOLDERS) do
         local dir = home .. "/" .. folder
-        local ok_open, iter = pcall(lfs.dir, dir)
-        if ok_open and iter then
-            for name in iter do
+        -- ⚠️ `for name in lfs.dir(dir) do` keeps BOTH return values (iterator +
+        -- dir handle) as generic-for state. Capturing only the first through
+        -- pcall drops the handle and the iterator yields nothing.
+        pcall(function()
+            for name in lfs.dir(dir) do
                 local ext = name:lower():match("%.([^./]+)$")
                 if ext and BOOK_EXTS[ext] then
                     local ok_md5, md5 = pcall(util.partialMD5, dir .. "/" .. name)
                     if ok_md5 and md5 then map[md5] = folder end
                 end
             end
-        end
+        end)
     end
     return map
 end
@@ -311,9 +313,8 @@ local function collectNotes(since)
     home = home:gsub("/+$", "")
     for _, folder in ipairs(LIBRARY_FOLDERS) do
         local dir = home .. "/" .. folder
-        local ok_open, iter = pcall(lfs.dir, dir)
-        if ok_open and iter then
-            for name in iter do
+        pcall(function()
+            for name in lfs.dir(dir) do
                 local ext = name:lower():match("%.([^./]+)$")
                 if ext and BOOK_EXTS[ext] then
                     local stem = name:sub(1, #name - #ext - 1)
@@ -354,7 +355,7 @@ local function collectNotes(since)
                     end
                 end
             end
-        end
+        end)
     end
     table.sort(notes, function(a, b) return (a.at or 0) < (b.at or 0) end)
     if #notes > MAX_NOTES then
