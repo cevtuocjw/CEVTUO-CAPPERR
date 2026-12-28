@@ -7,8 +7,8 @@
 <meta name="description" content="CEVTUO CAPPERR — Kindle KOReader 阅读统计插件。读取 statistics.sqlite3，自动 POST 到 z.cevtuo.com/api/paperr；按 news1 / magzine1 / oribooks1 分类，支持多设备合并。"/>
 <meta property="og:title" content="CEVTUO CAPPERR — Kindle KOReader Reading Telemetry Plugin"/>
 <meta property="og:description" content="statistics.sqlite3 → JSON → HTTPS POST → merged reading index. 112 assertions. Zero writes."/>
-<meta property="og:image" content="https://capperr.cevtuo.com/assets/logo.png"/>
-<link rel="icon" href="assets/favicon.png"/>
+<meta property="og:image" content="https://capperr.cevtuo.com/assets/logo.png?v=2"/>
+<link rel="icon" href="assets/favicon.png?v=2"/>
 <style>
 :root{
   --black:#000; --white:#fff; --g1:#111; --g2:#1a1a1a; --g3:#444; --g4:#777; --g5:#b5b5b5; --g6:#d9d9d9; --g7:#efefef;
@@ -78,6 +78,11 @@ section{border-bottom:1px solid var(--black);padding:74px 0}
 .step h3{margin:0;font-size:20px;font-weight:900;letter-spacing:-.02em;text-transform:uppercase}
 .step p{margin:0;color:var(--g3);font-size:13.5px;line-height:1.6}
 .step code{font-family:var(--mono);font-size:11.5px;background:var(--g7);padding:1px 4px;word-break:break-all}
+.dlbar{display:flex;flex-wrap:wrap;border:1px solid var(--black);margin-top:34px;width:max-content;max-width:100%}
+.dlbar a{padding:16px 24px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;border-right:1px solid var(--black);background:var(--white);color:var(--black)}
+.dlbar a.solid{background:var(--black);color:var(--white)}
+.dlbar a:hover{background:var(--black);color:var(--white)}
+.dlbar a:last-child{border-right:0}
 .two{display:grid;grid-template-columns:1.05fr .95fr;gap:34px;align-items:start;margin-top:34px}
 .two h3{margin:0 0 12px;font-size:13px;letter-spacing:.16em;text-transform:uppercase;font-weight:700}
 .note-list{list-style:none;padding:0;margin:0;border-top:1px solid var(--black)}
@@ -111,7 +116,7 @@ footer .fl a:hover{color:var(--white)}
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="l" href="/"><img src="assets/logo.png" alt=""/><span>CEVTUO / CAPPERR</span></a>
+    <a class="l" href="/"><img src="assets/logo.png?v=2" alt=""/><span>CEVTUO / CAPPERR</span></a>
     <nav>
       <a href="#spec">SPEC</a>
       <a href="#modules">MODULES</a>
@@ -138,7 +143,7 @@ footer .fl a:hover{color:var(--white)}
         </div>
       </div>
     </div>
-    <div class="hero-art"><img src="assets/logo.png" alt="CEVTUO CAPPERR"/></div>
+    <div class="hero-art"><img src="assets/logo.png?v=2" alt="CEVTUO CAPPERR"/></div>
   </div>
 </div>
 
@@ -272,6 +277,11 @@ footer .fl a:hover{color:var(--white)}
       <div class="step"><div class="n">STEP 03</div><h3>Create folders</h3><p>在 <b>/mnt/us</b> 根目录建立 <code>news1</code>、<code>magzine1</code>、<code>oribooks1</code>（与 <code>koreader</code>、<code>documents</code> 同级）。</p></div>
       <div class="step"><div class="n">STEP 04</div><h3>Restart</h3><p>重启 KOReader。工具菜单出现「导出阅读统计（CEVTUO）」；联网后约 12 秒触发首次推送。</p></div>
     </div>
+    <div class="dlbar">
+      <a class="solid" href="dist/cevtuo-capperr.koplugin.zip" download>DOWNLOAD CAPPERR .KOPLUGIN.ZIP ↓</a>
+      <a href="dist/localsend-koplugin-v1.4.8-cevtuo.zip" download>DOWNLOAD LOCALSEND (CEVTUO) .ZIP ↓</a>
+      <a href="https://github.com/cevtuocjw/CEVTUO-CAPPERR" target="_blank" rel="noopener">GITHUB SOURCE ↗</a>
+    </div>
     <div class="two">
       <div>
         <h3>cevtuo-capperr.conf.json</h3>
@@ -297,6 +307,24 @@ auto        PASS 46  FAIL 0</div>
   </div>
 </section>
 
+<section id="companion">
+  <div class="wrap">
+    <div class="shead">
+      <div class="num">05 / COMPANION — LOCALSEND CEVTUO BUILD</div>
+      <h2>LocalSend<br/>receive routing</h2>
+      <p>配套的 LocalSend 接收端插件（基于 kaikozlov/localsend.koplugin v1.4.8，armv7）。每次点 <b>Start server</b> 先弹出目录选择对话框：<code>news1</code> / <code>magzine1</code> / <code>oribooks1</code>，选定后才启动接收服务，收到的文件落到 <code>/mnt/us/&lt;所选文件夹&gt;</code>。也可以在 LocalSend 菜单的 <b>Receive folder</b> 里预先设定默认值（默认 <code>news1</code>）。</p>
+    </div>
+    <div class="actions">
+      <a class="solid" href="dist/localsend-koplugin-v1.4.8-cevtuo.zip" download>DOWNLOAD LOCALSEND (CEVTUO) .ZIP ↓</a>
+      <a href="https://github.com/kaikozlov/localsend.koplugin" target="_blank" rel="noopener">UPSTREAM ↗</a>
+    </div>
+    <div class="modules" style="margin-top:34px">
+      <div class="mod"><div class="id">L01 / ON START</div><h3>Folder chooser dialog</h3><p>点 Start server 时弹出 <code>Receive into folder</code>，三行选项 <code>○ news1</code> / <code>○ magzine1</code> / <code>○ oribooks1</code>（当前默认项前为 ●），选定即写入 <code>LocalSend_save_dir</code> 并以 <code>-d &lt;dir&gt;</code> 启动接收进程；Cancel 则不启动。</p></div>
+      <div class="mod"><div class="id">L02 / PERSIST</div><h3>Receive folder menu</h3><p>LocalSend 子菜单新增 <code>Receive folder (当前)</code>，三种文件夹各一项带勾选标记；在启动前也可切换，设置持久化到 <code>settings.reader.lua</code> 的 <code>LocalSend_save_dir</code>。</p></div>
+      <div class="mod"><div class="id">L03 / AUTO CREATE</div><h3>Preset directories</h3><p>插件初始化时自动创建 <code>/mnt/us/news1</code>、<code>/mnt/us/magzine1</code>、<code>/mnt/us/oribooks1</code>，不存在也不会启动失败；接收目录校验失败会明确提示。</p></div>
+    </div>
+  </div>
+</section>
 <footer>
   <div class="wrap">
     <div class="big">CAPPERR</div>

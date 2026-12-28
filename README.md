@@ -6,6 +6,8 @@
 
 ![CEVTUO CAPPERR](site/assets/logo.png)
 
+配套 LocalSend 接收端（v1.4.8 cevtuo 版，启动接收时弹窗选择 news1 / magzine1 / oribooks1）：<https://capperr.cevtuo.com/dist/localsend-koplugin-v1.4.8-cevtuo.zip>
+
 ## 安装
 
 1. 从 [Releases](https://github.com/cevtuocjw/CEVTUO-CAPPERR/releases) 或 <https://capperr.cevtuo.com/dist/cevtuo-capperr.koplugin.zip> 下载插件。
