@@ -167,7 +167,7 @@ footer .fl a:hover{color:var(--white)}
       <div class="row"><div class="k">Plugin path</div><div class="v">/mnt/us/koreader/plugins/cevtuo-capperr.koplugin/</div></div>
       <div class="row"><div class="k">Library folders</div><div class="v">/mnt/us/news1 · /mnt/us/magzine1 · /mnt/us/oribooks1 — partial MD5 → book.md5 → folder</div></div>
       <div class="row"><div class="k">Triggers</div><div class="v">NetworkConnected +3s · NetworkDisconnecting 0s · KOReader start +12s · document close +1s · suspend 0s · manual menu 0s</div></div>
-      <div class="row"><div class="k">Notes → Notion</div><div class="v">daily batch (first successful sync per calendar day) · KOReader sidecar annotations from the 3 library folders · Notion Learn → day toggle → nested toggle <code>from 到 to KOReader 笔记</code></div></div>
+      <div class="row"><div class="k">Notes → Notion</div><div class="v">daily batch (first successful sync per calendar day) · KOReader sidecar annotations from the 3 library folders · Notion Learn → day toggle (Notion date mention <code>@YYYY-MM-DD</code>, matched by date; created as a date mention if missing) → nested toggle <code>from 到 to KOReader 笔记</code></div></div>
       <div class="row"><div class="k">Debounce</div><div class="v">900 s (15 min) · advances only on HTTP 2xx · per-device state persisted to cevtuo-capperr.state.json</div></div>
       <div class="row"><div class="k">Timeout</div><div class="v">20 s normal · 8 s on suspend path (synchronous, UI thread)</div></div>
       <div class="row"><div class="k">Payload</div><div class="v">PaperrRaw schemaVersion 1 — books[], daily[], hourly[], monthly[], totals{}, pluginVersion, deviceId, exportedAt</div></div>
@@ -305,7 +305,7 @@ footer .fl a:hover{color:var(--white)}
         <h3>Notion structure / rules</h3>
         <ul class="checks">
           <li><b>页面：</b>Learn（page id 固定在服务端环境变量 <code>NOTION_LEARN_PAGE_ID</code>）。</li>
-          <li><b>当天：</b>页面顶层 <code>YYYY-MM-DD</code> toggle（没有则自动新建），笔记写进当天 toggle 内部。</li>
+          <li><b>当天：</b>页面顶层「日期 toggle」——你的 Notion 日期 mention（如 <code>@December 29, 2026</code>，API 里 <code>mention.date.start</code> 为当天）。服务端按日期语义识别（纯文本 <code>YYYY-MM-DD</code> 也兼容），已有当天 toggle 就直接写进去，不会另建重复项；当天还没有时按同样的 date mention 格式新建。</li>
           <li><b>每次同步一个折叠：</b>嵌套 toggle 标题 <code>YYYY-MM-DD HH:mm 到 YYYY-MM-DD HH:mm KOReader 笔记</code>，区间 = 上次笔记同步时间 → 本次同步时间（首次为最早批注 → 本次）。</li>
           <li><b>每条笔记：</b>加粗划线原文 + <code>笔记：…</code>（有笔记时）+ 灰色斜体出处 <code>《书名》 · 章节 · 第 N 页 · 时间</code>。</li>
           <li><b>每天最多一次：</b>当天第一次成功同步后写 <code>lastNotesPushDate</code>，当天后续推送不再带笔记；第二天第一次同步把昨天之后的新批注一起送出。</li>
@@ -315,7 +315,7 @@ footer .fl a:hover{color:var(--white)}
       <div>
         <h3>Notion toggle example</h3>
         <div class="code">Learn
-└─ toggle  2026-12-28
+└─ toggle  @December 28, 2026   <span class="c">(Notion date mention)</span>
    └─ toggle  2026-12-27 22:10 到 2026-12-28 09:40 KOReader 笔记
       • 划线原文…            <span class="c">(bold)</span>
         笔记：我自己的想法…
@@ -374,7 +374,7 @@ auto        PASS 46  FAIL 0</div>
     <div class="shead">
       <div class="num">07 / COMPANION — CEVLOCALSEND (CEVTUO BUILD, v1.4.9)</div>
       <h2>cevlocalsend<br/>receive routing</h2>
-      <p>配套的 cevlocalsend 接收端插件（基于 kaikozlov/localsend.koplugin v1.4.8，armv7，CEVTUO 定制版）。每次点 <b>Start server</b> 先弹出目录选择对话框：<code>news1</code> / <code>magzine1</code> / <code>oribooks1</code>，选定后才启动接收服务，收到的文件落到 <code>/mnt/us/&lt;所选文件夹&gt;</code>。也可以在 cevlocalsend 菜单的 <b>Receive folder</b> 里预先设定默认值（默认 <code>news1</code>）。</p>
+      <p>配套的 cevlocalsend 接收端插件（基于 kaikozlov/localsend.koplugin v1.4.8，armv7，CEVTUO 定制版）。每次点 <b>Start server</b> 先弹出目录选择对话框：<code>news1</code> / <code>magzine1</code> / <code>oribooks1</code>，选定后才启动接收服务，收到的文件落到 <code>/mnt/us/&lt;所选文件夹&gt;</code>。也可以在 cevlocalsend 菜单的 <b>Receive folder</b> 里预先设定默认值（默认 <code>news1</code>）。<b>v1.4.9 修复：</b>此前点击 Start server 无反应、无法勾选运行状态（作用域 bug），现已修复并验证。</p>
     </div>
     <div class="actions">
       <a class="solid" href="dist/cevlocalsend-koplugin-v1.4.9-cevtuo.zip" download>DOWNLOAD CEVLOCALSEND .ZIP ↓</a>
@@ -384,6 +384,7 @@ auto        PASS 46  FAIL 0</div>
       <div class="mod"><div class="id">L01 / ON START</div><h3>Folder chooser dialog</h3><p>点 Start server 时弹出 <code>cevlocalsend — Receive into folder</code>，三行选项 <code>○ news1</code> / <code>○ magzine1</code> / <code>○ oribooks1</code>（当前默认项前为 ●），选定即写入 <code>LocalSend_save_dir</code> 并以 <code>-d &lt;dir&gt;</code> 启动接收进程；Cancel 则不启动。</p></div>
       <div class="mod"><div class="id">L02 / PERSIST</div><h3>Receive folder menu</h3><p>cevlocalsend 子菜单新增 <code>Receive folder (当前)</code>，三种文件夹各一项带勾选标记；在启动前也可切换，设置持久化到 <code>settings.reader.lua</code> 的 <code>LocalSend_save_dir</code>。</p></div>
       <div class="mod"><div class="id">L03 / AUTO CREATE</div><h3>Preset directories</h3><p>插件初始化时自动创建 <code>/mnt/us/news1</code>、<code>/mnt/us/magzine1</code>、<code>/mnt/us/oribooks1</code>，不存在也不会启动失败；接收目录校验失败会明确提示。</p></div>
+      <div class="mod"><div class="id">L04 / v1.4.9 FIX</div><h3>Start server scope fix</h3><p>修复点击 <b>Start server</b> 无反应、勾选不了的问题：<code>RECEIVE_FOLDER_PRESETS</code> 的 <code>local</code> 声明原先写在引用它的 <code>onToggleLocalSend</code> 之后，Lua 词法作用域使运行时取到全局 nil 并触发 <code>ipairs(nil)</code> 报错；现已把声明移到文件前部，目录选择弹窗与启动链路恢复正常。</p></div>
     </div>
   </div>
 </section>
@@ -391,7 +392,7 @@ auto        PASS 46  FAIL 0</div>
   <div class="wrap">
     <div class="big">CAPPERR</div>
     <div class="fl">
-      <span>© 2026 CEVTUO · MIT · v1.3.0</span>
+      <span>© 2026 CEVTUO · MIT · capperr v1.3.0 · cevlocalsend v1.4.9</span>
       <span>
         <a href="https://github.com/cevtuocjw/CEVTUO-CAPPERR" target="_blank" rel="noopener">GITHUB ↗</a> &nbsp;/&nbsp;
         <a href="https://apps.cevtuogrnd.com/p/capperr.html" target="_blank" rel="noopener">APPS.CEVTUOGRND.COM ↗</a> &nbsp;/&nbsp;
